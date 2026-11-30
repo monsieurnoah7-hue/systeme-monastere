@@ -22,7 +22,7 @@ const REQUESTED_ACCESS: AccessProvision[] = [
   { employeeId: 'EMP-002', role: 'sg_pointage', roleName: 'Secrétariat général · pointage', description: 'Consultation des présences et accès à la borne dédiée', baseRole: 'travailleur', grants: ['attendance.view', 'terminals.access'], logins: ['mekeli'], terminal: 'TERM-7AFD' },
   { employeeId: 'EMP-003', role: 'direction_formation_magasin', roleName: 'Direction formation · magasins autorisés', description: 'Accès de consultation et mouvements dans les magasins attribués, plus borne de pointage', baseRole: 'travailleur', grants: ['attendance.view', 'terminals.access', 'scanner.use', 'tools.view', 'loans.view', 'loans.create', 'loans.return', 'magasins.view', 'stock.view', 'stock.move', 'dashboard.view'], logins: ['kouomou'], terminal: 'TERM-BB37', stores: ['MAG-019', 'MAG-021', 'MAG-022', 'MAG-006'].map((id) => ({ id, scan: true, stock: true, lend: true, return: true })) },
   { employeeId: 'EMP-004', role: 'direction_projets', roleName: 'Direction des projets', description: 'Pilotage et mise à jour des commandes et chantiers', baseRole: 'travailleur', grants: ['projects.view', 'projects.create', 'projects.edit', 'dashboard.view', 'reports.view'], logins: ['kamga'] },
-  { employeeId: 'EMP-005', role: 'economat_magasin', roleName: 'Économat · magasins autorisés', description: 'Entrées et sorties dans les magasins attribués', baseRole: 'travailleur', grants: ['scanner.use', 'tools.view', 'loans.view', 'loans.create', 'loans.return', 'magasins.view', 'stock.view', 'stock.move', 'dashboard.view'], logins: ['etoga'], stores: ['MAG-019', 'MAG-021', 'MAG-022', 'MAG-006'].map((id) => ({ id, scan: true, stock: true, lend: true, return: true })) },
+  { employeeId: 'EMP-005', role: 'economat_magasin', roleName: 'Économat · magasins autorisés', description: 'Entrées et sorties dans les magasins attribués', baseRole: 'travailleur', grants: ['scanner.use', 'tools.view', 'loans.view', 'loans.create', 'loans.return', 'magasins.view', 'stock.view', 'stock.create_ref', 'stock.edit_ref', 'stock.photo_edit', 'stock.move', 'stock.correct', 'employees.view', 'financial.view', 'reports.view', 'dashboard.view'], logins: ['etoga'], stores: ['MAG-019', 'MAG-021', 'MAG-022', 'MAG-006'].map((id) => ({ id, scan: true, stock: true, lend: true, return: true })) },
   { employeeId: 'EMP-006', role: 'controleur_chef', roleName: 'Contrôleur en chef · ateliers et magasins dédiés', description: 'Supervision atelier, pointage, scan des outils et mouvements limités aux panneaux et machines défectueuses', baseRole: 'chef_atelier', grants: ['terminals.access', 'scanner.use', 'stock.move'], logins: ['chef', 'lawson'], terminal: 'TERM-622B', stores: ['MAG-012', 'MAG-014'].map((id) => ({ id, scan: true } )).concat(['MAG-022', 'MAG-018'].map((id) => ({ id, scan: true, stock: true, lend: true, return: true }))) },
   { employeeId: 'EMP-007', role: 'controleur_adjoint', roleName: 'Contrôleur adjoint · scan ateliers', description: 'Supervision existante et scan des outils des ateliers', baseRole: 'chef_atelier', grants: ['scanner.use'], logins: ['mvogo'], stores: ['MAG-012', 'MAG-014'].map((id) => ({ id, scan: true })) },
   { employeeId: 'EMP-008', role: 'responsable_livraisons_parc', roleName: 'Responsable des livraisons · gestion du parc', description: 'Gestion du parc automobile et des groupes électrogènes', baseRole: 'travailleur', grants: ['tools.view', 'tools.create', 'tools.edit', 'tools.delete', 'tools.edit_status'], logins: ['magasin226', 'minkoumba'] },
@@ -351,10 +351,8 @@ export async function migrate(): Promise<void> {
 
   const MAGASINS_PHOTO_ECO_REVISION = '026_magasins_photo_position_economat_v1';
   if (!(await getDb().one('SELECT name FROM _migrations WHERE name = $1', [MAGASINS_PHOTO_ECO_REVISION]))) {
-    await getDb().query(`
-      ALTER TABLE magasins ADD COLUMN IF NOT EXISTS photo_position text DEFAULT 'center';
-      UPDATE magasins SET photo_position = 'top' WHERE code = 'BUR-ECO' OR photo_path ILIKE '%economat%' OR photo_path ILIKE '%etoga%';
-    `);
+    await getDb().query(`ALTER TABLE magasins ADD COLUMN IF NOT EXISTS photo_position text DEFAULT 'center'`);
+    await getDb().query(`UPDATE magasins SET photo_position = 'top' WHERE code = 'BUR-ECO' OR photo_path ILIKE '%economat%' OR photo_path ILIKE '%etoga%'`);
     await getDb().query('INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [MAGASINS_PHOTO_ECO_REVISION]);
   }
 
@@ -366,6 +364,28 @@ export async function migrate(): Promise<void> {
          AND NOT EXISTS (SELECT 1 FROM users WHERE login = 'etoga' AND id != 1023);
     `);
     await getDb().query('INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [ETOGA_LOGIN_REVISION]);
+  }
+
+  const ETOGA_PERMS_REVISION = '028_economat_magasin_permissions_v1';
+  if (!(await getDb().one('SELECT name FROM _migrations WHERE name = $1', [ETOGA_PERMS_REVISION]))) {
+    const economatGrants = [
+      'employees.view',
+      'stock.create_ref',
+      'stock.edit_ref',
+      'stock.photo_edit',
+      'stock.correct',
+      'financial.view',
+      'reports.view',
+    ];
+    for (const action of economatGrants) {
+      await getDb().query(
+        `INSERT INTO role_permissions (role, action, allowed)
+         VALUES ('economat_magasin', $1, true)
+         ON CONFLICT (role, action) DO UPDATE SET allowed = true`,
+        [action],
+      );
+    }
+    await getDb().query('INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [ETOGA_PERMS_REVISION]);
   }
 }
 
