@@ -3437,8 +3437,8 @@ export function Employees({
               <div className="space-y-6">
                 <div className="grid grid-cols-3 gap-3">
                   <StatBox label="Jours ce mois" value={String(detail.month.daysPresent)} />
-                  <StatBox label="Retards" value={String(detail.month.lateCount)} tone={detail.month.lateCount > 0 ? 'amber' : undefined} />
-                  <StatBox label="Pauses" value={String(detail.month.breaks)} />
+                  <StatBox label="Retards (ce mois)" value={String(detail.month.lateCount)} tone={detail.month.lateCount > 0 ? 'amber' : undefined} />
+                  <StatBox label="Pauses (ce mois)" value={String(detail.month.breaks)} />
                 </div>
 
                 {detail.openLoans.length > 0 && (

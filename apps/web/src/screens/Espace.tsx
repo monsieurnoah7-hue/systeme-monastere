@@ -1031,6 +1031,7 @@ export function Espace({
     : situation === 'late' ? 'border-amber/30 bg-amber/10 text-amber'
       : situation === 'conge' || situation === 'permission' ? 'border-blue/25 bg-blue-wash text-blue'
         : 'border-line bg-surface-2 text-ink-soft';
+  const currentMonthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'Africa/Douala' }).format(new Date());
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 pb-4 sm:space-y-5">
@@ -1072,11 +1073,11 @@ export function Espace({
         </div>
       </Card>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Résumé du mois">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3" aria-label={`Résumé du mois de ${currentMonthLabel}`}>
         {[
-          { label: 'Présences', value: month.daysPresent, icon: <IconClock size={15} />, tone: 'text-blue' },
-          { label: 'Retards', value: month.lateCount, icon: <IconAlert size={15} />, tone: month.lateCount ? 'text-amber' : 'text-ink-faint' },
-          { label: 'Outils prêtés', value: openLoans.length, icon: <IconWrench size={15} />, tone: openLoans.length ? 'text-amber' : 'text-ink-faint' },
+          { label: 'Présences', period: `Mois (${currentMonthLabel})`, value: month.daysPresent, icon: <IconClock size={15} />, tone: 'text-blue' },
+          { label: 'Retards', period: `Mois (${currentMonthLabel})`, value: month.lateCount, icon: <IconAlert size={15} />, tone: month.lateCount ? 'text-amber' : 'text-ink-faint' },
+          { label: 'Outils prêtés', period: 'En cours', value: openLoans.length, icon: <IconWrench size={15} />, tone: openLoans.length ? 'text-amber' : 'text-ink-faint' },
         ].map((item) => (
           <Card key={item.label} className="min-w-0 p-3 shadow-xs sm:p-4">
             <div className="flex items-center justify-between gap-1">
@@ -1084,6 +1085,7 @@ export function Espace({
               <span className={cx('shrink-0', item.tone)}>{item.icon}</span>
             </div>
             <p className="mt-1.5 text-xl font-semibold leading-none tabular-nums text-ink sm:text-2xl">{item.value}</p>
+            <p className="mt-1 truncate text-[10px] text-ink-faint">{item.period}</p>
           </Card>
         ))}
       </div>
@@ -1173,6 +1175,10 @@ export function Espace({
             </div>
           ) : (
             <>
+            <div className="flex items-center justify-between border-b border-line bg-surface-2/40 px-4 py-2 text-[11px] font-medium text-ink-faint">
+              <span>Historique des 30 derniers jours</span>
+              <span className="tabular-nums">{historyRows.length} jour(s)</span>
+            </div>
             <div className="space-y-2 p-3 md:hidden">
               {historyRows.map((h) => (
                 <article key={h.date} className="rounded-xl border border-line bg-surface p-3">
@@ -1245,6 +1251,10 @@ export function Espace({
             </div>
           ) : (
             <>
+            <div className="flex items-center justify-between border-b border-line bg-surface-2/40 px-4 py-2 text-[11px] font-medium text-ink-faint">
+              <span>Retards sur les 30 derniers jours</span>
+              <span className="tabular-nums">{retardsRows.length} retard(s)</span>
+            </div>
             <div className="space-y-2 p-3 md:hidden">
               {retardsRows.map((h) => (
                 <article key={h.date} className="rounded-xl border border-line bg-surface p-3">
