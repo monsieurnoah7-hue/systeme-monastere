@@ -320,6 +320,7 @@ export function Stock({
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveTargetRef, setMoveTargetRef] = useState<StockRef | null>(null);
+  const [moveRefFilter, setMoveRefFilter] = useState('');
   const [moveForm, setMoveForm] = useState<MoveForm>({
     ref_id: '',
     move_type: 'out',
@@ -532,12 +533,21 @@ export function Stock({
     }
   }
 
+  useEffect(() => {
+    const firstRef = refs[0];
+    if (moveOpen && !moveForm.ref_id && firstRef) {
+      setMoveTargetRef(firstRef);
+      setMoveForm((f) => ({ ...f, ref_id: String(firstRef.id) }));
+    }
+  }, [moveOpen, moveForm.ref_id, refs]);
+
   function openMove(type: 'in' | 'out' | 'transfer' | 'correction' = 'out', refItem?: StockRef | number) {
     const target = typeof refItem === 'number'
       ? refs.find((r) => r.id === refItem) ?? null
       : refItem ?? (refs[0] ?? null);
 
     setMoveTargetRef(target);
+    setMoveRefFilter('');
     setMoveForm({
       ref_id: target ? String(target.id) : (refs[0]?.id ? String(refs[0].id) : ''),
       move_type: type,
@@ -549,6 +559,17 @@ export function Stock({
     });
     setFormError(null);
     setMoveOpen(true);
+
+    if (employees.length === 0) {
+      api<{ employees: Employee[] }>('/api/employees')
+        .then((res) => setEmployees(res.employees.filter((e) => e.active)))
+        .catch(() => undefined);
+    }
+    if (magasins.length === 0) {
+      api<{ magasins: Magasin[] }>('/api/magasins')
+        .then((res) => setMagasins(res.magasins.filter((m) => m.active)))
+        .catch(() => undefined);
+    }
   }
 
   async function saveMove() {
@@ -2291,74 +2312,124 @@ export function Stock({
               </div>
 
               {/* Target Reference Selector */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-ink">Article de quincaillerie / matière</label>
-                  {canManageRefs && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMoveOpen(false);
-                        openCreate();
-                      }}
-                      className="text-[11px] text-amber hover:underline font-semibold flex items-center gap-1"
-                    >
-                      <IconPlus size={12} />
-                      <span>Nouvelle matière</span>
-                    </button>
-                  )}
-                </div>
-                <SelectField
-                  label=""
-                  value={moveForm.ref_id}
-                  onChange={(e) => {
-                    const found = refs.find((r) => String(r.id) === e.target.value) ?? null;
-                    setMoveTargetRef(found);
-                    setMoveForm((f) => ({ ...f, ref_id: e.target.value }));
-                  }}
-                >
-                  {refs.length === 0 ? (
-                    <option value="" disabled>
-                      ⚠️ Aucun consommable enregistré pour le moment
-                    </option>
-                  ) : (
-                    refs.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} (Stock actuel : {r.qty} {r.unit})
-                      </option>
-                    ))
-                  )}
-                </SelectField>
+              {(() => {
+                const needle = moveRefFilter.trim().toLowerCase();
+                const filteredMoveRefs = needle
+                  ? refs.filter((r) =>
+                      r.name.toLowerCase().includes(needle) ||
+                      (r.category ?? '').toLowerCase().includes(needle) ||
+                      (r.magasin_name ?? r.location ?? '').toLowerCase().includes(needle),
+                    )
+                  : refs;
+                const selectRefs = currentRef && !filteredMoveRefs.some((r) => r.id === currentRef.id)
+                  ? [currentRef, ...filteredMoveRefs]
+                  : filteredMoveRefs;
 
-                {refs.length === 0 && (
-                  <div className="rounded-xl border border-amber/30 bg-amber-wash/40 p-3 text-xs space-y-2 mt-2">
-                    <p className="text-amber font-semibold flex items-center gap-1.5">
-                      <AlertTriangle size={15} />
-                      Votre registre de quincaillerie &amp; matières est actuellement vide.
-                    </p>
-                    <p className="text-ink-soft text-[11px] leading-relaxed">
-                      Vous n’avez pas encore enregistré de consommables (vis, colle, abrasifs, bois).
-                      Si vous souhaitez prêter ou déplacer un appareil durable comme <strong>l'Agrafeuse OUT-001</strong>,
-                      rendez-vous dans le module <strong>Parc Matériel &amp; Machines</strong>.
-                    </p>
-                    {canManageRefs && (
-                      <div className="pt-1">
-                        <Button
-                          size="sm"
-                          variant="primary"
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-medium text-ink">
+                        Article de quincaillerie / matière
+                        {refs.length > 0 && (
+                          <span className="ml-1.5 font-normal text-ink-faint">
+                            ({filteredMoveRefs.length}/{refs.length})
+                          </span>
+                        )}
+                      </label>
+                      {canManageRefs && (
+                        <button
+                          type="button"
                           onClick={() => {
                             setMoveOpen(false);
                             openCreate();
                           }}
-                          icon={<IconPlus size={13} />}
+                          className="text-[11px] text-amber hover:underline font-semibold flex items-center gap-1"
                         >
-                          Créer un premier consommable
-                        </Button>
-                      </div>
+                          <IconPlus size={12} />
+                          <span>Nouvelle matière</span>
+                        </button>
+                      )}
+                    </div>
+                    {refs.length > 8 && (
+                      <input
+                        type="search"
+                        value={moveRefFilter}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setMoveRefFilter(next);
+                          const q = next.trim().toLowerCase();
+                          if (q) {
+                            const firstMatch = refs.find((r) =>
+                              r.name.toLowerCase().includes(q) ||
+                              (r.category ?? '').toLowerCase().includes(q) ||
+                              (r.magasin_name ?? r.location ?? '').toLowerCase().includes(q),
+                            );
+                            if (firstMatch) {
+                              setMoveTargetRef(firstMatch);
+                              setMoveForm((f) => ({ ...f, ref_id: String(firstMatch.id) }));
+                            }
+                          }
+                        }}
+                        placeholder="Rechercher un article (nom, catégorie, magasin)…"
+                        className="h-9 w-full rounded-xl border border-line bg-paper px-3 text-xs text-ink placeholder:text-ink-faint focus:border-amber focus:outline-none"
+                      />
                     )}
+                    <SelectField
+                      label=""
+                      value={moveForm.ref_id}
+                      onChange={(e) => {
+                        const found = refs.find((r) => String(r.id) === e.target.value) ?? null;
+                        setMoveTargetRef(found);
+                        setMoveForm((f) => ({ ...f, ref_id: e.target.value }));
+                      }}
+                    >
+                      {refs.length === 0 ? (
+                        <option value="" disabled>
+                          ⚠️ Aucun consommable enregistré pour le moment
+                        </option>
+                      ) : (
+                        <>
+                          <option value="" disabled>— Choisir un article —</option>
+                          {selectRefs.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name}{r.magasin_name ? ` · ${r.magasin_name}` : ''} (Stock : {r.qty} {r.unit})
+                            </option>
+                          ))}
+                        </>
+                      )}
+                    </SelectField>
                   </div>
-                )}
-              </div>
+                );
+              })()}
+
+              {refs.length === 0 && (
+                <div className="rounded-xl border border-amber/30 bg-amber-wash/40 p-3 text-xs space-y-2 mt-2">
+                  <p className="text-amber font-semibold flex items-center gap-1.5">
+                    <AlertTriangle size={15} />
+                    Votre registre de quincaillerie &amp; matières est actuellement vide.
+                  </p>
+                  <p className="text-ink-soft text-[11px] leading-relaxed">
+                    Vous n’avez pas encore enregistré de consommables (vis, colle, abrasifs, bois).
+                    Si vous souhaitez prêter ou déplacer un appareil durable comme <strong>l'Agrafeuse OUT-001</strong>,
+                    rendez-vous dans le module <strong>Parc Matériel &amp; Machines</strong>.
+                  </p>
+                  {canManageRefs && (
+                    <div className="pt-1">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          setMoveOpen(false);
+                          openCreate();
+                        }}
+                        icon={<IconPlus size={13} />}
+                      >
+                        Créer un premier consommable
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Reference Info Badge */}
               {currentRef ? (

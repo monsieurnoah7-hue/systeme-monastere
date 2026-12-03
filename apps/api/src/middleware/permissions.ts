@@ -43,3 +43,17 @@ export function requirePerm(action: PermissionAction) {
     await next();
   };
 }
+
+export function requireAnyPerm(actions: readonly PermissionAction[]) {
+  return async (c: Context, next: Next) => {
+    const state = c.get('auth');
+    if (!state) return c.json({ error: 'Authentification requise.' }, 401);
+    for (const action of actions) {
+      if (await hasPermission(state.user.role, action)) {
+        await next();
+        return;
+      }
+    }
+    return c.json({ error: 'Droit insuffisant pour cette opération.' }, 403);
+  };
+}

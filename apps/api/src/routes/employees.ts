@@ -5,7 +5,7 @@ import { getDb } from '../db/index.js';
 import { writeAudit } from '../lib/audit.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { actorId, actorName, requireAuth, requireRole } from '../middleware/auth.js';
-import { requirePerm } from '../middleware/permissions.js';
+import { requireAnyPerm, requirePerm } from '../middleware/permissions.js';
 import type { EmployeeRow } from '../types.js';
 
 export const employeesRoutes = new Hono();
@@ -52,7 +52,7 @@ function newBadgeToken(): string {
   return token;
 }
 
-employeesRoutes.get('/', requirePerm('employees.view'), async (c) => {
+employeesRoutes.get('/', requireAnyPerm(['employees.view', 'stock.move', 'loans.create']), async (c) => {
   const employees = await getDb().query<EmployeeRow & { has_pin: boolean }>(
     `SELECT e.id, e.full_name, coalesce(r.name, e.job_title) AS job_title, e.photo_path, e.badge_token, e.active, (e.pin_hash IS NOT NULL) AS has_pin, coalesce(e.workdays, '[1,2,3,4,5,6]'::jsonb) AS workdays, coalesce(e.daily_work_hours, 8)::float AS daily_work_hours
        FROM employees e

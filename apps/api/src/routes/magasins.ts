@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getDb } from '../db/index.js';
 import { writeAudit } from '../lib/audit.js';
 import { actorId, actorName, requireAuth } from '../middleware/auth.js';
-import { requirePerm } from '../middleware/permissions.js';
+import { requireAnyPerm, requirePerm } from '../middleware/permissions.js';
 import { visibleStoreIds, canAccessStore } from '../lib/store-access.js';
 
 export type MagasinRow = {
@@ -63,7 +63,7 @@ export const magasinsRoutes = new Hono();
 
 magasinsRoutes.use('*', requireAuth);
 
-magasinsRoutes.get('/', requirePerm('magasins.view'), async (c) => {
+magasinsRoutes.get('/', requireAnyPerm(['magasins.view', 'stock.move']), async (c) => {
   const rows = await getDb().query<MagasinRow>(
     `SELECT m.*,
             (SELECT count(*)::int FROM tools t WHERE t.magasin_id = m.id) AS tools_count,

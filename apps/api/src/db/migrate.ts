@@ -387,6 +387,29 @@ export async function migrate(): Promise<void> {
     }
     await getDb().query('INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [ETOGA_PERMS_REVISION]);
   }
+
+  const CAISSIERE_PERMS_REVISION = '029_caissiere_econome_stock_employees_v1';
+  if (!(await getDb().one('SELECT name FROM _migrations WHERE name = $1', [CAISSIERE_PERMS_REVISION]))) {
+    const caissiereGrants = [
+      'employees.view',
+      'stock.create_ref',
+      'stock.edit_ref',
+      'stock.photo_edit',
+      'stock.correct',
+      'financial.view',
+      'reports.view',
+      'dashboard.view',
+    ];
+    for (const action of caissiereGrants) {
+      await getDb().query(
+        `INSERT INTO role_permissions (role, action, allowed)
+         VALUES ('caissiere_econome', $1, true)
+         ON CONFLICT (role, action) DO UPDATE SET allowed = true`,
+        [action],
+      );
+    }
+    await getDb().query('INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [CAISSIERE_PERMS_REVISION]);
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}`) {
