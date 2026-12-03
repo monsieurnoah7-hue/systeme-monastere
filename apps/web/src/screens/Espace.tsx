@@ -1079,13 +1079,13 @@ export function Espace({
           { label: 'Retards', period: `Mois (${currentMonthLabel})`, value: month.lateCount, icon: <IconAlert size={15} />, tone: month.lateCount ? 'text-amber' : 'text-ink-faint' },
           { label: 'Outils prêtés', period: 'En cours', value: openLoans.length, icon: <IconWrench size={15} />, tone: openLoans.length ? 'text-amber' : 'text-ink-faint' },
         ].map((item) => (
-          <Card key={item.label} className="min-w-0 p-3 shadow-xs sm:p-4">
-            <div className="flex items-center justify-between gap-1">
-              <span className="truncate text-[10px] font-medium text-ink-soft sm:text-xs">{item.label}</span>
+          <Card key={item.label} className="min-w-0 p-2.5 shadow-xs sm:p-4">
+            <div className="flex items-start justify-between gap-1">
+              <span className="text-[10px] font-medium leading-tight text-ink-soft sm:text-xs">{item.label}</span>
               <span className={cx('shrink-0', item.tone)}>{item.icon}</span>
             </div>
             <p className="mt-1.5 text-xl font-semibold leading-none tabular-nums text-ink sm:text-2xl">{item.value}</p>
-            <p className="mt-1 truncate text-[10px] text-ink-faint">{item.period}</p>
+            <p className="mt-1 text-[10px] leading-tight text-ink-faint">{item.period}</p>
           </Card>
         ))}
       </div>

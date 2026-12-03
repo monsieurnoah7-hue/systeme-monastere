@@ -1,4 +1,4 @@
-const CACHE = 'mf-shell-v5';
+const CACHE = 'mf-shell-v6';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pwa-192.png', '/pwa-512.png', '/emblem-white.png', '/favicon.png'];
 
 self.addEventListener('install', (event) => {
@@ -45,41 +45,23 @@ self.addEventListener('fetch', (event) => {
   // Les appels d'API et de fichiers serveur ne sont pas interceptés par ce cache shell
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/files/')) return;
 
-  // 1. Navigation SPA (chargement de la page de l'application)
+  // 1. Navigation SPA : Network-First avec timeout court (2.5s) et repli hors-ligne
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
-        const cached = (await cache.match('/index.html')) || (await cache.match('/'));
-        
-        // Si présent en cache, servir instantanément (démarrage en < 50ms)
-        // et revalider en arrière-plan sans bloquer l'écran
-        const networkFetch = fetch(request, { cache: 'no-cache' })
-          .then((response) => {
-            if (response.ok) {
-              cache.put('/index.html', response.clone());
-            }
-            return response;
-          })
-          .catch(() => null);
-
-        if (cached) {
-          // Lancer la mise à jour en tâche de fond
-          event.waitUntil(networkFetch);
-          return cached;
-        }
-
-        // Première ouverture : réseau avec timeout strict de 3.5s
         try {
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Timeout')), 3500)
-          );
-          const networkRes = await Promise.race([networkFetch, timeoutPromise]);
-          if (networkRes) return networkRes;
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 2500);
+          const networkRes = await fetch(request, { cache: 'no-cache', signal: controller.signal });
+          clearTimeout(timer);
+          if (networkRes.ok) {
+            cache.put('/index.html', networkRes.clone());
+            return networkRes;
+          }
         } catch {
-          // Fallback sur le cache au cas où
+          // Hors-ligne ou réseau lent : repli sur le cache
         }
-
         return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error();
       })(),
     );
